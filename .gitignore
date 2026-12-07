@@ -9,11 +9,9 @@
 /bin/
 /dist/
 /workbench
-/rdpgowalk-cui
 /screenshots/workbench
 
 # 本地运行数据
-rdp.dll
 *.bak
 *.tmp
 *.log
