@@ -1,0 +1,24 @@
+# 编译产物与二进制（通过 GitHub Releases 分发，不入库）
+*.exe
+*.dll
+*.o
+*.a
+*.so
+*.dylib
+*.syso
+/bin/
+/dist/
+/workbench
+/rdpgowalk-cui
+/screenshots/workbench
+
+# 本地运行数据
+rdp.dll
+*.bak
+*.tmp
+*.log
+CUI_SCREENSHOT*
+.DS_Store
+
+# Go
+/vendor/
