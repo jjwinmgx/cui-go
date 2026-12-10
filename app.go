@@ -2,6 +2,7 @@ package cuigo
 
 /*
 #include <stdlib.h>
+#include "cui.h"
 #include "shim.h"
 extern void cuigoGoEvent(int node_index, int event_type, int ival, float fval, char *sval);
 */
@@ -120,6 +121,32 @@ func (a *App) Run(frame func(*UI)) {
 	}
 }
 
+// RunDirect drives the event loop using direct cgo bindings. The callback
+// receives a Ctx bound to the live CUI context for this frame. Widgets are
+// immediate-mode: call them every frame. This is the low-level API that
+// exposes every CUI widget; prefer Run with UI for the retained builder.
+func (a *App) RunDirect(frame func(*Ctx)) {
+	if a == nil || a.p == nil {
+		return
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	defer a.Close()
+	defer releaseDeferredScratch()
+	for {
+		h := C.cuigo_direct_begin(a.p)
+		if h == nil {
+			return
+		}
+		// begin paints the previous frame; its widget strings are free now.
+		releaseDeferredScratch()
+		ctx := &Ctx{ui: (*C.cui_ctx)(h)}
+		if frame != nil {
+			frame(ctx)
+		}
+	}
+}
+
 // RequestRedraw asks CUI for one more frame. CUI is event-driven: when no
 // input arrives it sleeps, so anything driven by a background goroutine
 // (network streams, video, RDP bitmaps) must call this from its frame
@@ -146,10 +173,10 @@ func (a *App) SetAccent(accent Accent) {
 	}
 }
 
-// Quit asks the event loop to stop after the current frame.
+// Quit asks the event loop to stop after the current frame (cui_app_quit).
 func (a *App) Quit() {
-	if a != nil && a.p != nil {
-		C.cuigo_app_quit(a.p)
+	if r := a.raw(); r != nil {
+		C.cui_app_quit(r)
 	}
 }
 

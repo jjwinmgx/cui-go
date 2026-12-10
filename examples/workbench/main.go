@@ -53,7 +53,7 @@ func main() {
 	app, err := cuigo.New(cuigo.Config{
 		Title:     "CUI Go 工作台",
 		Width:     1120,
-		Height:    760,
+		Height:    880,
 		MinWidth:  720,
 		MinHeight: 520,
 		Theme:     s.theme,
@@ -220,8 +220,9 @@ func components(ui *cuigo.UI, s *state) {
 				}))
 			ui.Select("accent", []string{"蓝色", "绿色", "琥珀", "玫瑰"}, &s.selectIdx,
 				cuigo.ID("accent"), cuigo.Label("强调色"))
-			ui.Tabs("tabs", []string{"详情", "动态", "备注"}, &s.tab, cuigo.ID("tabs"))
-			ui.Secondary("当前标签：" + pageTitles[0] + " / 第 " + strconv.Itoa(s.tab+1) + " 项")
+			tabNames := []string{"详情", "动态", "备注"}
+			ui.Tabs("tabs", tabNames, &s.tab, cuigo.ID("tabs"))
+			ui.Secondary("当前标签：" + tabNames[s.tab] + " / 第 " + strconv.Itoa(s.tab+1) + " 项")
 		}, cuigo.Width(cuigo.Grow(1)), cuigo.Pad(20), cuigo.Gap(14))
 	}, cuigo.Gap(16), cuigo.Wrap(true))
 }

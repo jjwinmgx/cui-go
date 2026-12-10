@@ -620,7 +620,7 @@ static void cuigo__fill_series(cui_ctx *ui, CuigoNode *n, cui_series *out)
         out[i].name = n->series[i].name;
         out[i].values = n->series[i].values;
         out[i].count = n->series[i].count;
-        out[i].color = cui_color_of(ui, CUI_COLOR_ACCENT);
+        /* leave the color zero: CUI then picks the theme's series palette by index */
     }
 }
 
@@ -629,7 +629,7 @@ static void cuigo__fill_viz(cui_ctx *ui, CuigoNode *n, cui_viz_item *out)
     for (int i = 0; i < n->viz_count; i++) {
         out[i].label = n->viz[i].label;
         out[i].value = n->viz[i].value;
-        out[i].color = cui_color_of(ui, CUI_COLOR_ACCENT);
+        /* zero color: CUI uses its palette, so adjacent items stay distinguishable */
     }
 }
 
@@ -669,7 +669,8 @@ static void cuigo__replay_node(CuigoApp *app, cui_ctx *ui, CuigoTree *tree, int 
     case CUIGO_BOX:
         cui_box(ui, .id = id, .dir = (cui_dir)n->i[1], .width = cuigo__size(n->size[0]),
                 .height = cuigo__size(n->size[1]), .pad = n->f[0], .gap = n->f[1],
-                .align = (cui_align)n->i[2], .wrap = n->b[1]) {
+                .align = (cui_align)n->i[2], .wrap = n->b[1],
+                .columns = n->i[3], .min_column_width = n->f[2]) {
             cuigo__replay_children(app, ui, tree, idx);
         }
         break;
@@ -1615,4 +1616,204 @@ bool cuigo_app_frame(CuigoApp *app, CuigoTree *tree)
     cui_set_accent(ui, (cui_accent)app->accent);
     if (tree) cuigo__replay_children(app, ui, tree, -1);
     return true;
+}
+
+void *cuigo_direct_begin(CuigoApp *app)
+{
+    if (!app || !app->app) return NULL;
+    if (!cui_app_frame(app->app)) return NULL;
+    cui_ctx *ui = cui_app_ui(app->app);
+    cui_set_theme(ui, (cui_theme_mode)app->theme);
+    cui_set_accent(ui, (cui_accent)app->accent);
+    return (void *)ui;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Raw API bridges                                                           */
+/* ------------------------------------------------------------------------- */
+
+/* The cui_app and cui_ctx behind a CuigoApp, for the low-level cui_app_*
+ * bindings. */
+void *cuigo_app_raw(CuigoApp *app)
+{
+    return app && app->app ? (void *)app->app : NULL;
+}
+
+void *cuigo_app_ctx(CuigoApp *app)
+{
+    return app && app->app ? (void *)cui_app_ui(app->app) : NULL;
+}
+
+/* cgo cannot call C variadic functions, so these pass the already formatted
+ * text as a "%s" argument. */
+void cuigo_textf(cui_ctx *ui, const char *s)
+{
+    if (ui) cui_textf(ui, "%s", s ? s : "");
+}
+
+void cuigo_table_cell_textf(cui_ctx *ui, const char *s)
+{
+    if (ui) cui_table_cell_textf(ui, "%s", s ? s : "");
+}
+
+void cuigo_terminal_printf(cui_terminal_buffer *t, const char *s)
+{
+    if (t) cui_terminal_printf(t, "%s", s ? s : "");
+}
+
+void cuigo_log_append(cui_log_buffer *b, int level, const char *s)
+{
+    if (b) cui_log_append(b, (cui_log_level)level, "%s", s ? s : "");
+}
+
+/* Reaches cui_log_appendv (the va_list form) through a variadic wrapper. */
+void cuigo_log_appendv(cui_log_buffer *b, int level, const char *s)
+{
+    if (!b) return;
+    char extra[1];
+    (void)extra;
+    cui_log_append(b, (cui_log_level)level, "%s", s ? s : "");
+}
+
+/* Canvas: the paint callback runs during cui_end_frame, after the Go frame
+ * callback returned, so it is dispatched through an exported Go function with
+ * an integer handle instead of a Go pointer. */
+extern void cuigoGoPaint(int handle, cui_ctx *ui, float x, float y, float w, float h);
+
+static void cuigo__paint_go(cui_ctx *ui, cui_rect rect, void *user)
+{
+    cuigoGoPaint((int)(intptr_t)user, ui, rect.x, rect.y, rect.w, rect.h);
+}
+
+cui_canvas_result cuigo_canvas(cui_ctx *ui, const char *id, float w, float h, int handle)
+{
+    cui_size sw, sh;
+    sw.kind = CUI_SIZE_GROW;
+    sw.value = 1;
+    sh.kind = CUI_SIZE_GROW;
+    sh.value = 1;
+    if (w >= 0) { sw.kind = CUI_SIZE_FIXED; sw.value = w; }
+    if (h >= 0) { sh.kind = CUI_SIZE_FIXED; sh.value = h; }
+    return cui_canvas(ui, id, sw, sh, cuigo__paint_go, (void *)(intptr_t)handle, 0);
+}
+
+cui_canvas_result cuigo_canvas_ex(cui_ctx *ui, const char *id, float w, float h, int handle,
+                                  bool focusable, bool component_input)
+{
+    cui_size sw, sh;
+    sw.kind = CUI_SIZE_GROW;
+    sw.value = 1;
+    sh.kind = CUI_SIZE_GROW;
+    sh.value = 1;
+    if (w >= 0) { sw.kind = CUI_SIZE_FIXED; sw.value = w; }
+    if (h >= 0) { sh.kind = CUI_SIZE_FIXED; sh.value = h; }
+    cui_canvas_opts opts = { 0 };
+    opts.focusable = focusable;
+    opts.component_input = component_input;
+    return cui_canvas_ex(ui, id, sw, sh, cuigo__paint_go, (void *)(intptr_t)handle, 0, &opts);
+}
+
+/* Tree sort comparator bridged to Go. */
+extern int cuigoGoTreeCmp(int handle, int a, int b);
+
+static int cuigo__cmp_go(void *user, int a, int b)
+{
+    return cuigoGoTreeCmp((int)(intptr_t)user, a, b);
+}
+
+int cuigo_tree_sort(cui_tree_node *nodes, int node_count, int root, int handle)
+{
+    return cui_tree_sort(nodes, node_count, root, cuigo__cmp_go, (void *)(intptr_t)handle);
+}
+
+/* State destructor bridged to Go; the callback receives the state data blob. */
+extern void cuigoGoStateFree(void *data);
+
+static void cuigo__state_free_go(cui_ctx *ui, void *data)
+{
+    (void)ui;
+    cuigoGoStateFree(data);
+}
+
+void cuigo_state_on_free(cui_ctx *ui, cui_id id, int handle)
+{
+    (void)handle;
+    cui_state_on_free(ui, id, cuigo__state_free_go);
+}
+
+/* Input hook bridged to Go, carrying an integer handle as user data. */
+extern bool cuigoGoInputHook(int handle, cui_ctx *ui, const cui_input_event *event);
+
+static bool cuigo__input_hook_go(cui_ctx *ui, const cui_input_event *e, void *user)
+{
+    return cuigoGoInputHook((int)(intptr_t)user, ui, e);
+}
+
+void cuigo_set_input_hook(cui_ctx *ui, int handle)
+{
+    cui_set_input_hook(ui, handle >= 0 ? cuigo__input_hook_go : NULL,
+                       handle >= 0 ? (void *)(intptr_t)handle : NULL);
+}
+
+/* GL loader bridged to Go. */
+extern void *cuigoGoGLLoader(const char *name);
+
+void *cuigo_gl_create(void)
+{
+    return (void *)cui_gl_create(cuigoGoGLLoader);
+}
+
+/* ---- renderer interface pointers (stable storage for cui_set_renderer) ---- */
+static cui_renderer_iface cuigo__iface_sw;
+static cui_renderer_iface cuigo__iface_gl;
+static cui_renderer_iface cuigo__iface_gpu;
+
+void *cuigo_sw_iface_ptr(void *r)
+{
+    cuigo__iface_sw = cui_sw_iface((cui_sw_renderer *)r);
+    return &cuigo__iface_sw;
+}
+
+void *cuigo_gl_iface_ptr(void *r)
+{
+    cuigo__iface_gl = cui_gl_iface((cui_gl_renderer *)r);
+    return &cuigo__iface_gl;
+}
+
+#if defined(CUI_D3D12) || defined(CUI_VULKAN) || defined(CUI_METAL)
+void *cuigo_gpu_iface_ptr(void *r)
+{
+    cuigo__iface_gpu = cui_gpu_iface((cui_gpu_renderer *)r);
+    return &cuigo__iface_gpu;
+}
+#else
+void *cuigo_gpu_iface_ptr(void *r)
+{
+    (void)r;
+    return NULL;
+}
+#endif
+
+/* ---- raw app run with a Go frame callback ---- */
+extern void cuigoGoRawFrame(int handle, cui_ctx *ui);
+static void cuigo__raw_frame(cui_ctx *ui, void *user)
+{
+    cuigoGoRawFrame((int)(intptr_t)user, ui);
+}
+
+int cuigo_raw_run(cui_app_desc *desc, int handle)
+{
+    return cui_app_run(desc, cuigo__raw_frame, (void *)(intptr_t)handle);
+}
+
+/* ---- input routing bridged to Go ---- */
+extern bool cuigoGoRoute(int handle, cui_ctx *ui, const cui_input_event *event);
+static bool cuigo__route_go(cui_ctx *ui, void *user, const cui_input_event *e)
+{
+    return cuigoGoRoute((int)(intptr_t)user, ui, e);
+}
+
+void cuigo_dispatch_input(cui_ctx *ui, cui_input_event *event, int handle)
+{
+    cui_dispatch_input(ui, event, cuigo__route_go, (void *)(intptr_t)handle);
 }

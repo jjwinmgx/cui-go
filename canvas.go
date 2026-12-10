@@ -136,6 +136,15 @@ func (a *App) NewTexture(w, ht int, rgba []byte) *Texture {
 	return &Texture{app: a, h: h, w: w, h2: ht}
 }
 
+// Handle returns the raw CUI texture handle, for widgets in the direct API
+// that take a texture id (Image, ImageViewerEx, Cropper, ...).
+func (t *Texture) Handle() uintptr {
+	if t == nil {
+		return 0
+	}
+	return uintptr(t.h)
+}
+
 // Size returns the texture width and height in pixels.
 func (t *Texture) Size() (int, int) {
 	if t == nil {

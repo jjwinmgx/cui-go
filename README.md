@@ -91,19 +91,37 @@ CUI_GO_PAGE=0 CUI_SCREENSHOT=out.png CUI_SCREENSHOT_FRAMES=70 \
 | `examples/overlays` | Dialog、Sheet、Popover、Menu、MenuItem、ConfirmPopover、SplitButton、ConfirmButton、Toast、Alert |
 | `examples/themes` | 明暗主题、8 种强调色、9 种语义色徽章与进度条 |
 | `examples/canvastest` | Canvas + Texture：创建 RGBA 纹理并绘制到画布（内嵌画面的最小示例） |
+| `examples/allwidgets` | 控件总览：13 个分类、256 个示例，覆盖 `RunDirect` 绑定的全部 194 个 CUI 控件 |
 
 运行任意一个：
 
 ```sh
 go run ./examples/charts
 go run ./examples/forms
+go run ./examples/allwidgets
+```
+
+控件总览可用环境变量直接定位到某个分类或控件：
+
+```sh
+CUI_GO_CAT=2 go run ./examples/allwidgets       # 第 3 个分类（文本输入）
+CUI_GO_DEMO=ratio_slider go run ./examples/allwidgets
 ```
 
 图表示例可用 `CUI_CHART_ONLY=heat` 单独隔离某个图表（取值 `line|bar|donut|radar|heat|gauge|waffle`）。
 
 ## 已实现的 Go API
 
-容器：`Row`、`Column`、`Box`、`Card`、`Scroll`、`Split`、`Toolbar`、`StatusBar`、`MenuBar`、`MenuBarMenu`、`ContextMenu`、`Spacer`、`Gap`、`Separator`。
+两套 API 共用同一个 `App`：
+
+- `App.Run(func(*UI))`：保留式构建器，控件以 Go 方法参数和 `Option` 暴露颜色、变体、尺寸等选项；适合常规页面。
+- `App.RunDirect(func(*Ctx))`：直接 cgo 绑定，**逐一覆盖 CUI 头文件里的全部 194 个控件入口**（`cui_*_ex`），参数为位置式，返回值与回写结构均映射为 Go 类型；适合需要完整控件面的工具与总览。
+
+两套 API 之外，`cui.h` 里 **576 个 `CUI_API` 函数全部有 Go 绑定**（559 个直接 cgo 调用 + 17 个经 `shim.c` 转发，后者是 C 变参或回调入口，cgo 无法直接调用）。覆盖情况可用下面的脚本复核：
+
+`Ctx` 还提供 `ColumnFill` / `RowFill` / `BoxFill`、`DockspaceHeight`、`LogViewFill`、`TerminalFill` 等尺寸辅助方法；`Texture.Handle` 可把纹理交给 `Image`、`ImageViewerEx`、`Cropper` 等直接 API 控件。
+
+容器：`Row`、`Column`、`Box`、`Card`、`Scroll`、`Grid`（`Grid(列数, ...)`，或 `Box` 配 `WithDirection(DirectionGrid)` + `Columns(n)` + `MinColumnWidth(w)`）、`Split`、`Toolbar`、`StatusBar`、`MenuBar`、`MenuBarMenu`、`ContextMenu`、`Spacer`、`Gap`、`Separator`。
 
 文本：`Text`、`Heading`、`Label`、`Secondary`、`Muted`、`Code`、`Link`、`Kbd`、`Icon`。
 
@@ -128,6 +146,43 @@ go run ./examples/forms
 状态绑定：`Checkbox`/`Switch`/`Chip`/`Banner`/`Tree`/`Dialog`/`Sheet` 绑定 `*bool`，`Input`/`Textarea`/`Search`/`TagInput` 绑定 `*string`，`Slider`/`Knob`/`Split` 绑定 `*float32`，`Number`/`Money` 绑定 `*float64`，`Select`/`Segmented`/`Tabs`/`Rating`/`SplitButton` 绑定 `*int`，`DatePicker` 绑定 `*Date`，`TimePicker` 绑定时分两个 `*int`，`MultiSelect` 绑定 `[]bool`。事件由 `OnClick`、`OnChange`、`OnText` 回调处理，回调在 CUI 回放该组件时同步触发。
 
 样式通过 `Option` 传入，例如 `cuigo.Pad(16)`、`cuigo.Gap(12)`、`cuigo.Width(cuigo.Fill())`、`cuigo.Variant(cuigo.ButtonPrimary)`、`cuigo.WithTone(cuigo.ToneSuccess)`、`cuigo.Password(true)`、`cuigo.Leaf(true)`、`cuigo.OnClick(fn)`。
+
+### 底层 API（576/576）
+
+除控件外，下面这些 CUI 能力也已绑定，按用途分组：
+
+| 领域 | 代表 API |
+| --- | --- |
+| 应用与窗口 | `App.SetTitle`/`SetSize`/`SetPosition`/`Minimize`/`Maximize`/`Restore`/`WindowState`/`Size`/`Placement`/`FollowSystemTheme`/`IsSoftware`/`Backend`/`NativeWindow`/`Screenshot`/`FileDialog`/`UICtx`；`RawApp` + `NewRawApp`/`Frame`/`Destroy`、`RunRawApp`；包级 `OpenURL` |
+| 上下文与帧 | `Offscreen`（`cui_create`/`cui_destroy`）、`BeginFrame`/`EndFrame`/`DrawData`、`SetRenderer`/`SetPlatform`、`FrameCount`/`FrameAlloc`/`FrameStrdup`、`State`/`StateOnFree`、`SetViewport`、`ThemeHandle` |
+| 输入注入与查询 | `InjectKey`/`InjectMouseMove`/`InjectMouseButton`/`InjectScroll`/`InjectText`/`InjectTouch*`/`InjectFileDrop`/`InjectFileHover`/`InjectFocus`；`KeyDown`/`KeyPressed`/`KeyActionDown`/`KeyMods`/`MouseDown`/`MouseClicked`/`Touch*`/`InputRepeated`；`SetInputHook`、`DispatchInput` |
+| 文本与字体 | `MeasureText`、`Textf`、`TableCellTextf`、`LoadFontFile`/`LoadFontMemory`/`LoadEmojiFont*`/`SetFontRole`/`AddFontFallback`、`Strings`/`SetStrings`（`NewStringTable`）、`MarkdownApplyTask` |
+| 图像与剪贴板 | `CreateImage`/`LoadImage`/`UpdateImage`/`DestroyImage`、`Clipboard`/`SetClipboard` |
+| 绘制与离屏 | `Ctx.Canvas`/`CanvasEx`（Go 绘制回调）、`SoftRenderer`（`cui_sw_*`）、`GLRenderer`（`cui_gl_*`）、`GPURenderer`（`cui_gpu_*`，需 `-tags cui_gpu`）、`WritePNG`、`ListDir` |
+| 数据工具 | `Alpha`/`Mix`/`OKLCH`/`AccentName`/`GradientAt`/`CurveAt`、`Today`/`DateToDays`/`DateFromDays`、`DiffCompute`/`DiffWords`、`RegexSearch`、`URLParams`/`URLSetParams`、`QueryMatch`/`QueryText`/`QueryOpName`、`CronNext`、`SortFlameSpans`/`SortTraceSpans`/`TreeSort`/`TreeMove`、`VoiceResample`、`KeyName`/`PathHasExtension`/`HTTPMethodName`/`HTTPReason` |
+| 日志与终端 | `LogBuffer.Appendf`/`Appendvf`、`TerminalBuffer.Printf` |
+
+离屏渲染示例（无需窗口，可直接产出 PNG）：
+
+```go
+o := cuigo.NewOffscreen(cuigo.ThemeLight, cuigo.AccentBlue)
+defer o.Destroy()
+sr := cuigo.NewSoftRenderer()
+defer sr.Destroy()
+o.SetRenderer(sr.Iface())
+
+o.BeginFrame(1.0 / 60)
+c := o.Ctx()
+c.Heading("离屏渲染", 2)
+c.Canvas("spark", 240, 80, func(cc *cuigo.Ctx, r cuigo.Rect) {
+    // 只在绘制调用里画，不要构造控件
+})
+o.EndFrame()
+
+px := make([]byte, 800*600*4)
+sr.Render(o.DrawData(), px, 800, 600, 800*4, false)
+cuigo.WritePNG("frame.png", px, 800, 600, 0)
+```
 
 ## 中文支持
 
@@ -261,3 +316,5 @@ go mod edit -module github.com/你的账号/cui-go
   也不捆绑任何 GPL 许可组件。
 - 字体在运行时从系统探测加载，仓库不分发字体文件；`CUI`、`WorkBuddy` 名称仅用于
   说明来源，不构成任何官方背书或商标授权。
+
+> AI生成

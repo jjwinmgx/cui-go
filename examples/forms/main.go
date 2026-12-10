@@ -10,8 +10,8 @@ import (
 func main() {
 	app, err := cuigo.New(cuigo.Config{
 		Title:  "CUI Go · 表单控件",
-		Width:  1060,
-		Height: 820,
+		Width:  1200,
+		Height: 880,
 	})
 	if err != nil {
 		panic(err)
@@ -44,7 +44,7 @@ func main() {
 			ui.Secondary("输入 · 数值 · 选择 · 日期时间")
 
 			ui.Scroll(func() {
-				ui.Box(func() {
+				ui.Grid(3, func() {
 					ui.Card(func() {
 						ui.Label("文本输入")
 						ui.Input("name", &name, cuigo.Label("姓名"),
@@ -67,9 +67,7 @@ func main() {
 						ui.Knob("dial", &dial, 0, 100,
 							cuigo.Label("旋钮"), cuigo.Value(82), cuigo.Unit("%"))
 					}, cuigo.Pad(16), cuigo.Gap(10))
-				}, cuigo.WithDirection(cuigo.DirectionGrid), cuigo.Gap(14))
 
-				ui.Box(func() {
 					ui.Card(func() {
 						ui.Label("布尔选择")
 						ui.Switch("邮件通知", &subscribed,
@@ -91,17 +89,15 @@ func main() {
 						ui.Secondary(fmt.Sprintf("视图 %d · 标签 %d · 评分 %d",
 							view+1, tab+1, rating))
 					}, cuigo.Pad(16), cuigo.Gap(10))
-				}, cuigo.WithDirection(cuigo.DirectionGrid), cuigo.Gap(14))
 
-				ui.Card(func() {
-					ui.Label("日期与时间")
-					ui.Row(func() {
+					ui.Card(func() {
+						ui.Label("日期与时间")
 						ui.DatePicker("due", &due, cuigo.Label("截止日期"))
 						ui.TimePicker("time", &hour, &minute, cuigo.Label("提醒时间"))
-					}, cuigo.Gap(16))
-					ui.Secondary(fmt.Sprintf("当前：%04d-%02d-%02d %02d:%02d",
-						due.Year, due.Month, due.Day, hour, minute))
-				}, cuigo.Pad(16), cuigo.Gap(10))
+						ui.Secondary(fmt.Sprintf("当前：%04d-%02d-%02d %02d:%02d",
+							due.Year, due.Month, due.Day, hour, minute))
+					}, cuigo.Pad(16), cuigo.Gap(10))
+				}, cuigo.Gap(14))
 			}, cuigo.Gap(14))
 		}, cuigo.Width(cuigo.Fill()), cuigo.Height(cuigo.Fill()), cuigo.Pad(24), cuigo.Gap(12))
 	})

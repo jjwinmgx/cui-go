@@ -87,8 +87,10 @@ func (ui *UI) addNode(k kind, cfg nodeConfig) int {
 	case kindBox:
 		C.cuigo_set_float(ui.tree.p, C.int(idx), 0, C.float(cfg.pad))
 		C.cuigo_set_float(ui.tree.p, C.int(idx), 1, C.float(cfg.gap))
+		C.cuigo_set_float(ui.tree.p, C.int(idx), 2, C.float(cfg.minColumnW))
 		C.cuigo_set_int(ui.tree.p, C.int(idx), 1, C.int(cfg.direction))
 		C.cuigo_set_int(ui.tree.p, C.int(idx), 2, C.int(cfg.align))
+		C.cuigo_set_int(ui.tree.p, C.int(idx), 3, C.int(cfg.columns))
 		C.cuigo_set_bool(ui.tree.p, C.int(idx), 1, cb(cfg.wrap))
 	case kindCard:
 		C.cuigo_set_float(ui.tree.p, C.int(idx), 0, C.float(cfg.pad))
@@ -368,6 +370,11 @@ func (ui *UI) Column(body func(), opts ...Option) { ui.container(kindColumn, bod
 
 // Box is a generic container. Use Direction and Align to configure its axis.
 func (ui *UI) Box(body func(), opts ...Option) { ui.container(kindBox, body, opts...) }
+
+// Grid draws a grid of the given column count.
+func (ui *UI) Grid(columns int, body func(), opts ...Option) {
+	ui.container(kindBox, body, append(opts, WithDirection(DirectionGrid), Columns(columns))...)
+}
 
 // Card draws a surface with padding and a gap between its children.
 func (ui *UI) Card(body func(), opts ...Option) { ui.container(kindCard, body, opts...) }

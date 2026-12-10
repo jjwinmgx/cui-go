@@ -1,6 +1,8 @@
 #ifndef CUIGO_SHIM_H
 #define CUIGO_SHIM_H
 
+#include "cui.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -142,6 +144,10 @@ CuigoApp *cuigo_app_create(const char *title, int width, int height,
                            int continuous);
 void cuigo_app_destroy(CuigoApp *app);
 bool cuigo_app_frame(CuigoApp *app, CuigoTree *tree);
+/* Direct bindings: begin a new frame and return the cui_ctx handle as an
+ * integer. Returns 0 once the window is closed. Go uses this handle to call
+ * cui_*_ex functions directly through cgo. */
+void *cuigo_direct_begin(CuigoApp *app);
 /* Ask for one more frame. CUI is event-driven and otherwise sleeps when idle;
  * background producers (video, network streams) must call this every frame
  * they want to keep updating. Safe to call from inside the frame callback. */
@@ -194,3 +200,24 @@ void cuigo_add_doc_tab(CuigoTree *tree, int index, const char *title,
                        const char *icon, const char *tooltip, bool dirty);
 
 #endif /* CUIGO_SHIM_H */
+
+/* ---------- Raw API bridges ---------- */
+void *cuigo_app_raw(CuigoApp *app);
+void *cuigo_app_ctx(CuigoApp *app);
+void cuigo_textf(cui_ctx *ui, const char *s);
+void cuigo_table_cell_textf(cui_ctx *ui, const char *s);
+void cuigo_terminal_printf(cui_terminal_buffer *t, const char *s);
+void cuigo_log_append(cui_log_buffer *b, int level, const char *s);
+void cuigo_log_appendv(cui_log_buffer *b, int level, const char *s);
+cui_canvas_result cuigo_canvas(cui_ctx *ui, const char *id, float w, float h, int handle);
+cui_canvas_result cuigo_canvas_ex(cui_ctx *ui, const char *id, float w, float h, int handle,
+                                  bool focusable, bool component_input);
+int cuigo_tree_sort(cui_tree_node *nodes, int node_count, int root, int handle);
+void cuigo_state_on_free(cui_ctx *ui, cui_id id, int handle);
+void cuigo_set_input_hook(cui_ctx *ui, int handle);
+void *cuigo_gl_create(void);
+void *cuigo_sw_iface_ptr(void *r);
+void *cuigo_gl_iface_ptr(void *r);
+void *cuigo_gpu_iface_ptr(void *r);
+int cuigo_raw_run(cui_app_desc *desc, int handle);
+void cuigo_dispatch_input(cui_ctx *ui, cui_input_event *event, int handle);

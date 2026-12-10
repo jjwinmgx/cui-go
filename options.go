@@ -65,6 +65,8 @@ type nodeConfig struct {
 	state  int
 	level  int
 	maxInt int
+	columns    int
+	minColumnW float32
 
 	boolValue bool
 
@@ -178,6 +180,13 @@ func WithAlign(a Align) Option { return func(c *nodeConfig) { c.align = a } }
 
 // WithDirection sets the main axis of a box or card.
 func WithDirection(d Direction) Option { return func(c *nodeConfig) { c.direction = d } }
+
+// Columns sets the column count of a grid box (WithDirection(DirectionGrid)).
+func Columns(n int) Option { return func(c *nodeConfig) { c.columns = n } }
+
+// MinColumnWidth makes a grid fit as many columns of at least w points as
+// possible, at least one.
+func MinColumnWidth(w float32) Option { return func(c *nodeConfig) { c.minColumnW = w } }
 
 // Wrap lets row children flow onto multiple lines.
 func Wrap(on bool) Option { return func(c *nodeConfig) { c.wrap = on } }
