@@ -92,6 +92,7 @@ CUI_GO_PAGE=0 CUI_SCREENSHOT=out.png CUI_SCREENSHOT_FRAMES=70 \
 | `examples/themes` | 明暗主题、8 种强调色、9 种语义色徽章与进度条 |
 | `examples/canvastest` | Canvas + Texture：创建 RGBA 纹理并绘制到画布（内嵌画面的最小示例） |
 | `examples/allwidgets` | 控件总览：13 个分类、256 个示例，覆盖 `RunDirect` 绑定的全部 194 个 CUI 控件 |
+| `examples/macshell` | macOS 风格的 Windows 桌面壳：菜单栏、自绘 Dock（悬停放大/启动弹跳）、真实文件桌面、启动台（开始菜单应用）、聚焦搜索、访达文件浏览器；`macshell.exe` 为 Win11 x64 产物 |
 
 运行任意一个：
 

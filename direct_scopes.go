@@ -791,3 +791,82 @@ func (c *Ctx) DockspaceHeight(id string, height float32, body func()) {
 	}
 	C.cui_dockspace_end(c.ui)
 }
+
+// ---------------------------------------------------------------------
+// Hand-written extensions (not generated): rich box options for the direct
+// API, mirroring cui_box's full option set.
+
+// Justify values for BoxOptions.Justify, matching cui_justify.
+const (
+	JustifyStart   = 0
+	JustifyCenter  = 1
+	JustifyEnd     = 2
+	JustifyBetween = 3
+	JustifyAround  = 4
+)
+
+// BoxOptions carries the full option set of cui_box: direction, sizes,
+// per-side padding, gap, alignment, justification, background, border and
+// corner radius. Zero values keep CUI's defaults.
+type BoxOptions struct {
+	Dir          Direction
+	Width, Height Size
+	MinWidth, MaxWidth, MinHeight, MaxHeight float32
+	Pad, PadX, PadY, PadTop, PadRight, PadBottom, PadLeft float32
+	Gap         float32
+	Columns     int
+	MinColumnWidth float32
+	Wrap        bool
+	Align       Align
+	Justify     int
+	BG          Color
+	Border      float32
+	BorderColor Color
+	Radius      float32
+	RadiusTL, RadiusTR, RadiusBR, RadiusBL float32
+}
+
+// BoxEx is Box with options (cui_box_begin with a filled cui_box struct).
+func (c *Ctx) BoxEx(o BoxOptions, body func()) {
+	var bo C.cui_box
+	bo.dir = C.cui_dir(o.Dir)
+	bo.width = o.Width.toC()
+	bo.height = o.Height.toC()
+	bo.min_width = C.float(o.MinWidth)
+	bo.max_width = C.float(o.MaxWidth)
+	bo.min_height = C.float(o.MinHeight)
+	bo.max_height = C.float(o.MaxHeight)
+	bo.pad = C.float(o.Pad)
+	bo.pad_x = C.float(o.PadX)
+	bo.pad_y = C.float(o.PadY)
+	bo.pad_top = C.float(o.PadTop)
+	bo.pad_right = C.float(o.PadRight)
+	bo.pad_bottom = C.float(o.PadBottom)
+	bo.pad_left = C.float(o.PadLeft)
+	bo.gap = C.float(o.Gap)
+	bo.columns = C.int(o.Columns)
+	bo.min_column_width = C.float(o.MinColumnWidth)
+	bo.wrap = C._Bool(o.Wrap)
+	bo.align = C.cui_align(o.Align)
+	bo.justify = C.cui_justify(o.Justify)
+	bo.bg = o.BG.toC()
+	bo.border_color = o.BorderColor.toC()
+	bo.border = C.float(o.Border)
+	bo.radius = C.float(o.Radius)
+	bo.radius_tl = C.float(o.RadiusTL)
+	bo.radius_tr = C.float(o.RadiusTR)
+	bo.radius_br = C.float(o.RadiusBR)
+	bo.radius_bl = C.float(o.RadiusBL)
+	_ = C.cui_box_begin(c.ui, &bo)
+	if body != nil {
+		body()
+	}
+	C.cui_box_end(c.ui)
+}
+
+// Stack lays its children on top of each other (CUI_STACK): the first child
+// is the bottom layer. Use it for wallpapers behind desktops and overlays
+// above them.
+func (c *Ctx) Stack(body func()) {
+	c.BoxEx(BoxOptions{Dir: DirectionStack}, body)
+}
